@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Drag &amp; Drop Cards</title>
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #f2f2f7;
+            --card-bg: #ffffff;
+            --text-primary: #1c1c1e;
+            --text-secondary: #8e8e93;
+            --accent: #007aff;
+            --card-shadow: 0 4px 14px 0 rgba(0, 0, 0, 0.10);
+            --card-shadow-lifted: 0 24px 80px rgba(0,0,0,0.14), 0 10px 30px rgba(0,0,0,0.10);
+            --radius: 24px;
+            --card-height: 100px;
+            --card-gap: 10px;
+            --card-total: 110px;
+            --pad: 16px;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            background: #1a1a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        body { -webkit-user-select: none; user-select: none; }
+
+        .phone {
+            width: 393px;
+            height: 852px;
+            background: var(--bg);
+            border-radius: 50px;
+            overflow: hidden;
+            position: relative;
+            box-shadow:
+                inset 0 0 0 1px rgba(255,255,255,0.08),
+                0 0 0 3px #111,
+                0 0 0 6px #333,
+                0 30px 80px rgba(0,0,0,0.55);
+        }
+
+        .notch {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 126px;
+            height: 34px;
+            background: #000;
+            border-radius: 20px;
+            z-index: 100;
+        }
+
+        .status-bar {
+            height: 54px;
+            padding: 16px 28px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .header {
+            padding: 4px 20px 14px;
+        }
+
+        .header h1 {
+            font-size: 34px;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: -0.7px;
+        }
+
+        .header .sub {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        /* ── List ── */
+        .list-wrap {
+            position: relative;
+            height: calc(100% - 114px);
+            overflow: hidden;
+        }
+
+        .list {
+            height: 100%;
+            overflow-y: auto;
+            padding: var(--pad);
+            padding-bottom: 60px;
+            -webkit-overflow-scrolling: touch;
+            position: relative;
+        }
+
+        .list::-webkit-scrollbar { display: none; }
+        .list { scrollbar-width: none; }
+
+        /* ── Scroll zone glow ── */
+        .scroll-glow {
+            position: absolute;
+            left: 0; right: 0;
+            height: 90px;
+            pointer-events: none;
+            z-index: 30;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .scroll-glow.top { top: 0; background: linear-gradient(to bottom, rgba(0,122,255,0.06), transparent); }
+        .scroll-glow.bot { bottom: 0; background: linear-gradient(to top, rgba(0,122,255,0.06), transparent); }
+        .scroll-glow.on { opacity: 1; }
+
+        /* ── Drop indicator ── */
+        .drop-zone {
+            position: absolute;
+            left: var(--pad);
+            right: var(--pad);
+            height: var(--card-height);
+            border-radius: var(--radius);
+            background: rgba(0,122,255,0.03);
+            border: 2px dashed rgba(0,122,255,0.12);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 1;
+            transition: top 0.48s cubic-bezier(0.25, 1.0, 0.36, 1.0), opacity 0.25s ease;
+        }
+
+        .drop-zone.on { opacity: 1; }
+
+        .dim-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0);
+            transition: background 0.4s ease;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .dim-overlay.on { background: rgba(0,0,0,0.02); }
+
+        /* ── Card ── */
+        .card {
+            height: var(--card-height);
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: var(--card-gap);
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            box-shadow: var(--card-shadow);
+            border: 1px solid rgba(156, 156, 156, 0.50);
+            position: relative;
+            cursor: grab;
+            will-change: transform;
+            transition: transform 0.5s cubic-bezier(0.25, 1.0, 0.36, 1.0);
+            -webkit-tap-highlight-color: transparent;
+            transform-origin: center center;
+        }
+
+        .card:last-child { margin-bottom: 0; }
+
+        .card-body { flex: 1; min-width: 0; }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.2px;
+        }
+
+        .card-meta { display: flex; align-items: center; gap: 6px; }
+
+        .badge {
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            line-height: 1;
+        }
+
+        .badge.star { background: #fef3c7; }
+
+        .card-date {
+            background: #f0f0f3;
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 11.5px;
+            color: #6b7280;
+            font-weight: 500;
+            white-space: nowrap;
+            letter-spacing: -0.1px;
+        }
+
+        .thumb {
+            width: 52px; height: 52px;
+            border-radius: 10px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .thumb::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+            pointer-events: none;
+        }
+
+        /* ── Press feedback ── */
+        .card.pressing {
+            transform: scale(0.97);
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .card.pressing::after {
+            content: '';
+            position: absolute;
+            inset: -1.5px;
+            border-radius: calc(var(--radius) + 1.5px);
+            border: 2px solid rgba(0,122,255,0.18);
+            opacity: 0;
+            animation: glowIn 0.4s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes glowIn {
+            0%   { opacity: 0; transform: scale(1.008); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        /* ── Drag clone ── */
+        .clone {
+            position: fixed !important;
+            z-index: 9999 !important;
+            pointer-events: none !important;
+            margin: 0 !important;
+            will-change: transform, box-shadow;
+            transition: none;
+        }
+
+        .clone.lifting {
+            transition: transform 0.38s cubic-bezier(0.2, 1.0, 0.3, 1.0),
+                        box-shadow 0.38s cubic-bezier(0.25, 1.0, 0.36, 1.0);
+        }
+
+        .clone.dropping {
+            transition:
+                top 0.52s cubic-bezier(0.16, 1.0, 0.3, 1.0),
+                left 0.52s cubic-bezier(0.16, 1.0, 0.3, 1.0),
+                transform 0.52s cubic-bezier(0.16, 1.0, 0.3, 1.0),
+                box-shadow 0.52s cubic-bezier(0.25, 1.0, 0.36, 1.0) !important;
+        }
+
+        /* Subtle settle */
+        @keyframes settle {
+            0%   { transform: scaleY(1)    scaleX(1); }
+            30%  { transform: scaleY(0.975) scaleX(1.012); }
+            60%  { transform: scaleY(1.008) scaleX(0.996); }
+            100% { transform: scaleY(1)    scaleX(1); }
+        }
+
+        .card.settled {
+            animation: settle 0.5s cubic-bezier(0.22, 1.0, 0.36, 1.0);
+        }
+
+        /* ── Hint ── */
+        .hint {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.92);
+            color: #333;
+            padding: 10px 24px;
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 500;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.14);
+            z-index: 200;
+            opacity: 0;
+            animation: hintIn 0.5s 0.8s ease both;
+            white-space: nowrap;
+        }
+
+        @keyframes hintIn {
+            from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+            to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+
+        @media (max-width: 430px) {
+            html, body { background: var(--bg); }
+            .phone {
+                width: 100%; height: 100dvh;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            .notch { display: none; }
+            .status-bar { padding-top: env(safe-area-inset-top, 16px); }
+            .hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="phone">
+    <div class="notch"></div>
+    <div class="status-bar">
+        <span>9:41</span>
+        <span style="letter-spacing: 2px;">● ● ●</span>
+    </div>
+    <div class="header">
+        <h1>Home Tasks</h1>
+        <p class="sub">20 maintenance reminders</p>
+    </div>
+    <div class="list-wrap">
+        <div class="dim-overlay" id="dimOverlay"></div>
+        <div class="scroll-glow top" id="glowTop"></div>
+        <div class="scroll-glow bot" id="glowBot"></div>
+        <div class="list" id="list">
+            <div class="drop-zone" id="dropZone"></div>
+        </div>
+    </div>
+</div>
+<div class="hint">Press &amp; hold a card, then drag to reorder</div>
+
+<script>
+const DATA = [
+    { id:1,  title:"Check Air Filter",           icon:"❄️",  cat:"#dbeafe", date:"9/14/24",  star:true,  bg:"#e8dcc8", emoji:"🌬️" },
+    { id:2,  title:"Clean Gutters",               icon:"🍂",  cat:"#fef3c7", date:"10/20/24", star:true,  bg:"#c9b494", emoji:"🏡"  },
+    { id:3,  title:"Test Smoke Detectors",        icon:"🔥",  cat:"#fee2e2", date:"8/5/24",   star:false, bg:"#e6aaaa", emoji:"🚨"  },
+    { id:4,  title:"Service HVAC System",         icon:"🌡️",  cat:"#dbeafe", date:"7/12/24",  star:true,  bg:"#a8c8e0", emoji:"🔧"  },
+    { id:5,  title:"Inspect Roof",                icon:"🏠",  cat:"#e8e8ec", date:"6/3/24",   star:false, bg:"#a8b4be", emoji:"🔍"  },
+    { id:6,  title:"Flush Water Heater",          icon:"💧",  cat:"#dbeafe", date:"11/15/24", star:true,  bg:"#94bcd4", emoji:"🚿"  },
+    { id:7,  title:"Clean Dryer Vent",            icon:"🌀",  cat:"#e8e8ec", date:"5/22/24",  star:false, bg:"#b4bcc4", emoji:"💨"  },
+    { id:8,  title:"Check Caulking",              icon:"🔧",  cat:"#e8e8ec", date:"4/8/24",   star:false, bg:"#c4c4cc", emoji:"🪟"  },
+    { id:9,  title:"Test Sump Pump",              icon:"⬇️",  cat:"#d1fae5", date:"3/1/24",   star:false, bg:"#94ccac", emoji:"⛽"  },
+    { id:10, title:"Lubricate Garage Door",       icon:"⚙️",  cat:"#e8e8ec", date:"12/10/24", star:true,  bg:"#8898a8", emoji:"🚗"  },
+    { id:11, title:"Clean Range Hood",            icon:"🍳",  cat:"#fef3c7", date:"2/14/24",  star:false, bg:"#d4c4a0", emoji:"🍽️"  },
+    { id:12, title:"Inspect Fire Extinguisher",   icon:"🧯",  cat:"#fee2e2", date:"1/20/24",  star:false, bg:"#d49090", emoji:"🔥"  },
+    { id:13, title:"Clean Dishwasher",            icon:"🍽️",  cat:"#dbeafe", date:"8/30/24",  star:false, bg:"#a0c4dc", emoji:"💧"  },
+    { id:14, title:"Check Grout & Tile",          icon:"🧱",  cat:"#e8e8ec", date:"7/25/24",  star:false, bg:"#c0c4cc", emoji:"🔲"  },
+    { id:15, title:"Service Lawn Mower",          icon:"🌿",  cat:"#d1fae5", date:"9/5/24",   star:true,  bg:"#88b898", emoji:"🌱"  },
+    { id:16, title:"Clean Ceiling Fans",          icon:"💨",  cat:"#e8e8ec", date:"6/18/24",  star:false, bg:"#b8c0c8", emoji:"🌀"  },
+    { id:17, title:"Inspect Plumbing",            icon:"🚿",  cat:"#dbeafe", date:"11/2/24",  star:false, bg:"#88acc4", emoji:"🔧"  },
+    { id:18, title:"Test CO Detector",            icon:"⚠️",  cat:"#fef3c7", date:"10/8/24",  star:false, bg:"#d4c498", emoji:"🔔"  },
+    { id:19, title:"Clean Washing Machine",       icon:"👕",  cat:"#dbeafe", date:"5/12/24",  star:false, bg:"#98b4c8", emoji:"🫧"  },
+    { id:20, title:"Check Weatherstripping",      icon:"🌬️",  cat:"#e8e8ec", date:"4/22/24",  star:true,  bg:"#a4acb4", emoji:"🪟"  },
+];
+
+const CARD_H   = 100;
+const GAP      = 10;
+const TOTAL    = CARD_H + GAP;
+const PAD      = 16;
+const HOLD_MS  = 380;
+const MOVE_THR = 8;
+const SCROLL_Z = 85;
+const SCROLL_V = 11;
+
+const listEl      = document.getElementById('list');
+const dropZone    = document.getElementById('dropZone');
+const dimOverlay  = document.getElementById('dimOverlay');
+const glowTop     = document.getElementById('glowTop');
+const glowBot     = document.getElementById('glowBot');
+
+let order       = [...DATA];
+let press       = null;
+let drag        = null;
+let holdTimer   = null;
+let scrollRAF   = null;
+let lastPtrY    = 0;
+let prevPtrY    = 0;
+let prevPtrTime = 0;
+let velocity    = 0;
+
+function render() {
+    const existing = listEl.querySelectorAll('.card');
+    existing.forEach(c => c.remove());
+
+    order.forEach((d, i) => {
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.dataset.idx = i;
+
+        const starHTML = d.star
+            ? `<span class="badge star">⭐</span>`
+            : '';
+
+        el.innerHTML = `
+            <div class="card-body">
+                <div class="card-title">${d.title}</div>
+                <div class="card-meta">
+                    ${starHTML}
+                    <span class="badge" style="background:${d.cat}">${d.icon}</span>
+                    <span class="card-date">Last Done ${d.date}</span>
+                </div>
+            </div>
+            <div class="thumb" style="background:${d.bg}">${d.emoji}</div>`;
+
+        listEl.appendChild(el);
+    });
+}
+
+render();
+
+function cardEls() { return [...listEl.querySelectorAll('.card')]; }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function getTargetIndex(clientY) {
+    const rect = listEl.getBoundingClientRect();
+    const contentY = clientY - rect.top + listEl.scrollTop - PAD;
+    return clamp(Math.round(contentY / TOTAL), 0, order.length - 1);
+}
+
+function getSlotViewport(idx) {
+    const rect = listEl.getBoundingClientRect();
+    return {
+        top:  rect.top + PAD + idx * TOTAL - listEl.scrollTop,
+        left: rect.left + PAD,
+    };
+}
+
+/* ─── Press ─── */
+function beginPress(card, x, y, pointerId) {
+    if (drag) return;
+    press = { card, x, y, pointerId };
+    card.classList.add('pressing');
+
+    holdTimer = setTimeout(() => {
+        if (!press) return;
+        activateDrag(press.card, press.x, press.y);
+    }, HOLD_MS);
+}
+
+function movePress(x, y) {
+    if (!press) return;
+    if (Math.abs(x - press.x) > MOVE_THR || Math.abs(y - press.y) > MOVE_THR) {
+        cancelPress();
+    }
+}
+
+function cancelPress() {
+    clearTimeout(holdTimer);
+    if (press) {
+        press.card.classList.remove('pressing');
+        press = null;
+    }
+}
+
+/* ─── Drag activation ─── */
+function activateDrag(card, ptrX, ptrY) {
+    const idx  = parseInt(card.dataset.idx);
+    const rect = card.getBoundingClientRect();
+
+    if (navigator.vibrate) navigator.vibrate(30);
+
+    const clone = card.cloneNode(true);
+    clone.className = 'card clone';
+    clone.style.left   = rect.left + 'px';
+    clone.style.top    = rect.top + 'px';
+    clone.style.width  = rect.width + 'px';
+    clone.style.height = rect.height + 'px';
+
+    /* Start the clone at the pressed scale so there's no visual pop */
+    clone.style.transform = 'scale(0.97)';
+    clone.style.boxShadow = getComputedStyle(card).boxShadow;
+    document.body.appendChild(clone);
+
+    card.classList.remove('pressing');
+    card.style.visibility = 'hidden';
+
+    /* Smooth lift: press scale → lifted scale over 380ms with gentle ease */
+    requestAnimationFrame(() => {
+        clone.classList.add('lifting');
+        clone.style.transform = 'scale(1.035) rotate(0.8deg)';
+        clone.style.boxShadow = 'var(--card-shadow-lifted)';
+    });
+
+    drag = {
+        clone,
+        original: card,
+        dragIdx:   idx,
+        targetIdx: idx,
+        offsetY:   ptrY - rect.top,
+        width:     rect.width,
+    };
+
+    lastPtrY    = ptrY;
+    prevPtrY    = ptrY;
+    prevPtrTime = performance.now();
+    velocity    = 0;
+
+    dimOverlay.classList.add('on');
+    dropZone.classList.add('on');
+    updateDropZone(idx);
+    updateTransforms(idx);
+    startAutoScroll();
+
+    press = null;
+}
+
+/* ─── Drag move ─── */
+function handleDragMove(cx, cy) {
+    if (!drag) return;
+
+    const now = performance.now();
+    const dt  = Math.max(now - prevPtrTime, 1);
+    const dy  = cy - prevPtrY;
+
+    /* Heavier inertia smoothing (0.75 blend) for a weighty, premium feel */
+    velocity  = velocity * 0.75 + (dy / dt) * 28 * 0.25;
+    prevPtrY    = cy;
+    prevPtrTime = now;
+    lastPtrY    = cy;
+
+    const tilt = clamp(velocity * 0.3, -3.5, 3.5);
+
+    /* Remove lifting transition so card tracks the finger directly */
+    if (drag.clone.classList.contains('lifting')) {
+        drag.clone.classList.remove('lifting');
+    }
+
+    drag.clone.style.transform = `scale(1.035) rotate(${tilt}deg)`;
+    drag.clone.style.boxShadow = '';
+    drag.clone.style.top = (cy - drag.offsetY) + 'px';
+
+    const newTarget = getTargetIndex(cy);
+    if (newTarget !== drag.targetIdx) {
+        drag.targetIdx = newTarget;
+        updateTransforms(newTarget);
+        updateDropZone(newTarget);
+    }
+
+    updateScrollGlow(cy);
+}
+
+/* ─── Card transforms ─── */
+function updateTransforms(targetIdx) {
+    const cards   = cardEls();
+    const dragIdx = drag.dragIdx;
+
+    cards.forEach((c, i) => {
+        if (i === dragIdx) return;
+
+        let shift = 0;
+        if (dragIdx < targetIdx) {
+            if (i > dragIdx && i <= targetIdx) shift = -TOTAL;
+        } else if (dragIdx > targetIdx) {
+            if (i >= targetIdx && i < dragIdx) shift = TOTAL;
+        }
+
+        c.style.transform = shift ? `translateY(${shift}px)` : '';
+    });
+}
+
+function updateDropZone(idx) {
+    dropZone.style.top = (PAD + idx * TOTAL) + 'px';
+}
+
+/* ─── Auto-scroll ─── */
+function startAutoScroll() {
+    if (scrollRAF) return;
+    function tick() {
+        if (!drag) { stopAutoScroll(); return; }
+
+        const wrapRect = listEl.parentElement.getBoundingClientRect();
+        const y = lastPtrY;
+        let speed = 0;
+
+        const topEdge = wrapRect.top + SCROLL_Z;
+        const botEdge = wrapRect.bottom - SCROLL_Z;
+
+        if (y < topEdge && y > wrapRect.top) {
+            speed = -SCROLL_V * Math.pow(1 - (y - wrapRect.top) / SCROLL_Z, 1.6);
+        } else if (y > botEdge && y < wrapRect.bottom) {
+            speed = SCROLL_V * Math.pow(1 - (wrapRect.bottom - y) / SCROLL_Z, 1.6);
+        }
+
+        if (speed !== 0) {
+            listEl.scrollTop += speed;
+            const newTarget = getTargetIndex(lastPtrY);
+            if (newTarget !== drag.targetIdx) {
+                drag.targetIdx = newTarget;
+                updateTransforms(newTarget);
+                updateDropZone(newTarget);
+            }
+        }
+
+        scrollRAF = requestAnimationFrame(tick);
+    }
+    scrollRAF = requestAnimationFrame(tick);
+}
+
+function stopAutoScroll() {
+    if (scrollRAF) { cancelAnimationFrame(scrollRAF); scrollRAF = null; }
+    glowTop.classList.remove('on');
+    glowBot.classList.remove('on');
+}
+
+function updateScrollGlow(y) {
+    const wr = listEl.parentElement.getBoundingClientRect();
+    glowTop.classList.toggle('on', y < wr.top + SCROLL_Z && y > wr.top);
+    glowBot.classList.toggle('on', y > wr.bottom - SCROLL_Z && y < wr.bottom);
+}
+
+/* ─── Drop ─── */
+function endDrag() {
+    if (!drag) return;
+    stopAutoScroll();
+
+    const { clone, original, dragIdx, targetIdx } = drag;
+    const slot = getSlotViewport(targetIdx);
+
+    /*
+     * Smooth drop: apply the dropping transition class, then set
+     * the target values. The CSS transition handles the interpolation
+     * with a long, gentle ease-out — no snapping.
+     */
+    clone.classList.remove('lifting');
+    clone.classList.add('dropping');
+
+    /* Force a style flush so the transition class is applied before target values */
+    clone.offsetHeight;
+
+    clone.style.transform = 'scale(1) rotate(0deg)';
+    clone.style.boxShadow = 'var(--card-shadow)';
+    clone.style.top  = slot.top + 'px';
+    clone.style.left = slot.left + 'px';
+
+    dimOverlay.classList.remove('on');
+    dropZone.classList.remove('on');
+    glowTop.classList.remove('on');
+    glowBot.classList.remove('on');
+
+    /* Wait for the CSS transition to actually finish, not a hardcoded timeout */
+    function onDropDone() {
+        clone.removeEventListener('transitionend', onDropDone);
+
+        const [moved] = order.splice(dragIdx, 1);
+        order.splice(targetIdx, 0, moved);
+
+        cardEls().forEach(c => {
+            c.style.transform = '';
+            c.style.transition = 'none';
+            c.style.visibility = '';
+        });
+
+        render();
+        clone.remove();
+
+        requestAnimationFrame(() => {
+            const cards = cardEls();
+            if (cards[targetIdx]) {
+                cards[targetIdx].classList.add('settled');
+                cards[targetIdx].addEventListener('animationend', function h() {
+                    this.classList.remove('settled');
+                    this.removeEventListener('animationend', h);
+                }, { once: true });
+            }
+
+            /* Gentle neighbor nudge */
+            [targetIdx - 1, targetIdx + 1].forEach(ni => {
+                if (ni >= 0 && ni < cards.length && ni !== targetIdx) {
+                    const nb = cards[ni];
+                    nb.style.transition = 'transform 0.35s cubic-bezier(0.25,1.0,0.36,1.0)';
+                    nb.style.transform = 'scale(0.99)';
+                    setTimeout(() => {
+                        nb.style.transform = '';
+                        setTimeout(() => { nb.style.transition = ''; }, 380);
+                    }, 160);
+                }
+            });
+
+            cards.forEach(c => {
+                requestAnimationFrame(() => { c.style.transition = ''; });
+            });
+        });
+
+        drag = null;
+    }
+
+    clone.addEventListener('transitionend', onDropDone, { once: true });
+
+    /* Safety fallback in case transitionend doesn't fire */
+    setTimeout(() => {
+        if (drag) onDropDone();
+    }, 620);
+}
+
+/* ─── Touch events ─── */
+listEl.addEventListener('touchstart', e => {
+    const card = e.target.closest('.card');
+    if (!card || drag) return;
+    const t = e.touches[0];
+    beginPress(card, t.clientX, t.clientY, t.identifier);
+}, { passive: true });
+
+listEl.addEventListener('touchmove', e => {
+    if (drag) {
+        e.preventDefault();
+        const t = [...e.changedTouches].find(tt => press ? tt.identifier === press.pointerId : true) || e.changedTouches[0];
+        if (t) handleDragMove(t.clientX, t.clientY);
+        return;
+    }
+    if (press) {
+        const t = e.changedTouches[0];
+        movePress(t.clientX, t.clientY);
+    }
+}, { passive: false });
+
+listEl.addEventListener('touchend', () => {
+    if (drag) { endDrag(); return; }
+    cancelPress();
+});
+
+listEl.addEventListener('touchcancel', () => {
+    if (drag) { endDrag(); return; }
+    cancelPress();
+});
+
+/* ─── Mouse events ─── */
+listEl.addEventListener('mousedown', e => {
+    const card = e.target.closest('.card');
+    if (!card || drag) return;
+    e.preventDefault();
+    beginPress(card, e.clientX, e.clientY, -1);
+});
+
+window.addEventListener('mousemove', e => {
+    if (drag) {
+        handleDragMove(e.clientX, e.clientY);
+        return;
+    }
+    if (press) movePress(e.clientX, e.clientY);
+});
+
+window.addEventListener('mouseup', () => {
+    if (drag) { endDrag(); return; }
+    cancelPress();
+});
+
+/* ─── Dismiss hint on first drag ─── */
+let hintShown = true;
+const origActivate = activateDrag;
+activateDrag = function() {
+    if (hintShown) {
+        const h = document.querySelector('.hint');
+        if (h) { h.style.transition = 'opacity 0.4s ease'; h.style.opacity = '0'; }
+        hintShown = false;
+    }
+    origActivate.apply(this, arguments);
+};
+</script>
+</body>
+</html>
