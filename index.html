@@ -12,9 +12,9 @@
             --card-bg: #ffffff;
             --text-primary: #1c1c1e;
             --text-secondary: #8e8e93;
-            --accent: #007aff;
             --card-shadow: 0 4px 14px 0 rgba(0, 0, 0, 0.10);
             --card-shadow-lifted: 0 24px 80px rgba(0,0,0,0.14), 0 10px 30px rgba(0,0,0,0.10);
+            --card-border: rgba(156, 156, 156, 0.50);
             --radius: 24px;
             --card-height: 100px;
             --card-gap: 10px;
@@ -89,7 +89,6 @@
             margin-top: 2px;
         }
 
-        /* ── List ── */
         .list-wrap {
             position: relative;
             height: calc(100% - 114px);
@@ -108,7 +107,6 @@
         .list::-webkit-scrollbar { display: none; }
         .list { scrollbar-width: none; }
 
-        /* ── Scroll zone glow ── */
         .scroll-glow {
             position: absolute;
             left: 0; right: 0;
@@ -122,23 +120,6 @@
         .scroll-glow.top { top: 0; background: linear-gradient(to bottom, rgba(0,122,255,0.06), transparent); }
         .scroll-glow.bot { bottom: 0; background: linear-gradient(to top, rgba(0,122,255,0.06), transparent); }
         .scroll-glow.on { opacity: 1; }
-
-        /* ── Drop indicator ── */
-        .drop-zone {
-            position: absolute;
-            left: var(--pad);
-            right: var(--pad);
-            height: var(--card-height);
-            border-radius: var(--radius);
-            background: rgba(0,122,255,0.03);
-            border: 2px dashed rgba(0,122,255,0.12);
-            opacity: 0;
-            pointer-events: none;
-            z-index: 1;
-            transition: top 0.48s cubic-bezier(0.25, 1.0, 0.36, 1.0), opacity 0.25s ease;
-        }
-
-        .drop-zone.on { opacity: 1; }
 
         .dim-overlay {
             position: absolute;
@@ -162,10 +143,9 @@
             align-items: flex-start;
             gap: 8px;
             box-shadow: var(--card-shadow);
-            border: 1px solid rgba(156, 156, 156, 0.50);
+            border: 1px solid var(--card-border);
             position: relative;
             cursor: grab;
-            will-change: transform;
             transition: transform 0.5s cubic-bezier(0.25, 1.0, 0.36, 1.0);
             -webkit-tap-highlight-color: transparent;
             transform-origin: center center;
@@ -232,26 +212,10 @@
             pointer-events: none;
         }
 
-        /* ── Press feedback ── */
+        /* ── Press: scale only, clean and simple ── */
         .card.pressing {
             transform: scale(0.97);
             transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .card.pressing::after {
-            content: '';
-            position: absolute;
-            inset: -1.5px;
-            border-radius: calc(var(--radius) + 1.5px);
-            border: 2px solid rgba(0,122,255,0.18);
-            opacity: 0;
-            animation: glowIn 0.4s ease-out forwards;
-            pointer-events: none;
-        }
-
-        @keyframes glowIn {
-            0%   { opacity: 0; transform: scale(1.008); }
-            100% { opacity: 1; transform: scale(1); }
         }
 
         /* ── Drag clone ── */
@@ -261,12 +225,12 @@
             pointer-events: none !important;
             margin: 0 !important;
             will-change: transform, box-shadow;
-            transition: none;
         }
 
         .clone.lifting {
             transition: transform 0.38s cubic-bezier(0.2, 1.0, 0.3, 1.0),
-                        box-shadow 0.38s cubic-bezier(0.25, 1.0, 0.36, 1.0);
+                        box-shadow 0.38s cubic-bezier(0.25, 1.0, 0.36, 1.0),
+                        border-color 0.38s ease;
         }
 
         .clone.dropping {
@@ -274,10 +238,10 @@
                 top 0.52s cubic-bezier(0.16, 1.0, 0.3, 1.0),
                 left 0.52s cubic-bezier(0.16, 1.0, 0.3, 1.0),
                 transform 0.52s cubic-bezier(0.16, 1.0, 0.3, 1.0),
-                box-shadow 0.52s cubic-bezier(0.25, 1.0, 0.36, 1.0) !important;
+                box-shadow 0.52s cubic-bezier(0.25, 1.0, 0.36, 1.0),
+                border-color 0.52s ease !important;
         }
 
-        /* Subtle settle */
         @keyframes settle {
             0%   { transform: scaleY(1)    scaleX(1); }
             30%  { transform: scaleY(0.975) scaleX(1.012); }
@@ -289,7 +253,6 @@
             animation: settle 0.5s cubic-bezier(0.22, 1.0, 0.36, 1.0);
         }
 
-        /* ── Hint ── */
         .hint {
             position: fixed;
             bottom: 28px;
@@ -343,9 +306,7 @@
         <div class="dim-overlay" id="dimOverlay"></div>
         <div class="scroll-glow top" id="glowTop"></div>
         <div class="scroll-glow bot" id="glowBot"></div>
-        <div class="list" id="list">
-            <div class="drop-zone" id="dropZone"></div>
-        </div>
+        <div class="list" id="list"></div>
     </div>
 </div>
 <div class="hint">Press &amp; hold a card, then drag to reorder</div>
@@ -383,11 +344,10 @@ const MOVE_THR = 8;
 const SCROLL_Z = 85;
 const SCROLL_V = 11;
 
-const listEl      = document.getElementById('list');
-const dropZone    = document.getElementById('dropZone');
-const dimOverlay  = document.getElementById('dimOverlay');
-const glowTop     = document.getElementById('glowTop');
-const glowBot     = document.getElementById('glowBot');
+const listEl     = document.getElementById('list');
+const dimOverlay = document.getElementById('dimOverlay');
+const glowTop    = document.getElementById('glowTop');
+const glowBot    = document.getElementById('glowBot');
 
 let order       = [...DATA];
 let press       = null;
@@ -408,15 +368,11 @@ function render() {
         el.className = 'card';
         el.dataset.idx = i;
 
-        const starHTML = d.star
-            ? `<span class="badge star">⭐</span>`
-            : '';
-
         el.innerHTML = `
             <div class="card-body">
                 <div class="card-title">${d.title}</div>
                 <div class="card-meta">
-                    ${starHTML}
+                    ${d.star ? '<span class="badge star">⭐</span>' : ''}
                     <span class="badge" style="background:${d.cat}">${d.icon}</span>
                     <span class="card-date">Last Done ${d.date}</span>
                 </div>
@@ -486,8 +442,6 @@ function activateDrag(card, ptrX, ptrY) {
     clone.style.top    = rect.top + 'px';
     clone.style.width  = rect.width + 'px';
     clone.style.height = rect.height + 'px';
-
-    /* Start the clone at the pressed scale so there's no visual pop */
     clone.style.transform = 'scale(0.97)';
     clone.style.boxShadow = getComputedStyle(card).boxShadow;
     document.body.appendChild(clone);
@@ -495,11 +449,11 @@ function activateDrag(card, ptrX, ptrY) {
     card.classList.remove('pressing');
     card.style.visibility = 'hidden';
 
-    /* Smooth lift: press scale → lifted scale over 380ms with gentle ease */
     requestAnimationFrame(() => {
         clone.classList.add('lifting');
         clone.style.transform = 'scale(1.035) rotate(0.8deg)';
-        clone.style.boxShadow = 'var(--card-shadow-lifted)';
+        clone.style.boxShadow = '';
+        clone.style.borderColor = 'rgba(156,156,156,0.25)';
     });
 
     drag = {
@@ -508,8 +462,11 @@ function activateDrag(card, ptrX, ptrY) {
         dragIdx:   idx,
         targetIdx: idx,
         offsetY:   ptrY - rect.top,
-        width:     rect.width,
+        liftDone:  false,
     };
+
+    /* Mark lift as done after the transition completes */
+    setTimeout(() => { if (drag) drag.liftDone = true; }, 400);
 
     lastPtrY    = ptrY;
     prevPtrY    = ptrY;
@@ -517,8 +474,6 @@ function activateDrag(card, ptrX, ptrY) {
     velocity    = 0;
 
     dimOverlay.classList.add('on');
-    dropZone.classList.add('on');
-    updateDropZone(idx);
     updateTransforms(idx);
     startAutoScroll();
 
@@ -533,7 +488,6 @@ function handleDragMove(cx, cy) {
     const dt  = Math.max(now - prevPtrTime, 1);
     const dy  = cy - prevPtrY;
 
-    /* Heavier inertia smoothing (0.75 blend) for a weighty, premium feel */
     velocity  = velocity * 0.75 + (dy / dt) * 28 * 0.25;
     prevPtrY    = cy;
     prevPtrTime = now;
@@ -541,20 +495,23 @@ function handleDragMove(cx, cy) {
 
     const tilt = clamp(velocity * 0.3, -3.5, 3.5);
 
-    /* Remove lifting transition so card tracks the finger directly */
-    if (drag.clone.classList.contains('lifting')) {
-        drag.clone.classList.remove('lifting');
+    /*
+     * Override the lifting CSS transition with inline transition:none
+     * so the clone tracks the finger with zero lag. The lifted shadow
+     * and border-color persist from the inline styles set during activation.
+     */
+    if (!drag.liftDone) {
+        drag.clone.style.transition = 'none';
+        drag.liftDone = true;
     }
 
     drag.clone.style.transform = `scale(1.035) rotate(${tilt}deg)`;
-    drag.clone.style.boxShadow = '';
     drag.clone.style.top = (cy - drag.offsetY) + 'px';
 
     const newTarget = getTargetIndex(cy);
     if (newTarget !== drag.targetIdx) {
         drag.targetIdx = newTarget;
         updateTransforms(newTarget);
-        updateDropZone(newTarget);
     }
 
     updateScrollGlow(cy);
@@ -577,10 +534,6 @@ function updateTransforms(targetIdx) {
 
         c.style.transform = shift ? `translateY(${shift}px)` : '';
     });
-}
-
-function updateDropZone(idx) {
-    dropZone.style.top = (PAD + idx * TOTAL) + 'px';
 }
 
 /* ─── Auto-scroll ─── */
@@ -608,7 +561,6 @@ function startAutoScroll() {
             if (newTarget !== drag.targetIdx) {
                 drag.targetIdx = newTarget;
                 updateTransforms(newTarget);
-                updateDropZone(newTarget);
             }
         }
 
@@ -634,83 +586,72 @@ function endDrag() {
     if (!drag) return;
     stopAutoScroll();
 
-    const { clone, original, dragIdx, targetIdx } = drag;
+    const { clone, dragIdx, targetIdx } = drag;
     const slot = getSlotViewport(targetIdx);
+    const didMove = dragIdx !== targetIdx;
 
-    /*
-     * Smooth drop: apply the dropping transition class, then set
-     * the target values. The CSS transition handles the interpolation
-     * with a long, gentle ease-out — no snapping.
-     */
+    /* Clear any inline transition override from drag phase */
+    clone.style.transition = '';
     clone.classList.remove('lifting');
     clone.classList.add('dropping');
 
-    /* Force a style flush so the transition class is applied before target values */
+    /* Flush so the dropping transition is registered before setting targets */
     clone.offsetHeight;
 
-    clone.style.transform = 'scale(1) rotate(0deg)';
-    clone.style.boxShadow = 'var(--card-shadow)';
+    clone.style.transform  = 'scale(1) rotate(0deg)';
+    clone.style.boxShadow  = '';
+    clone.style.borderColor = '';
     clone.style.top  = slot.top + 'px';
     clone.style.left = slot.left + 'px';
 
     dimOverlay.classList.remove('on');
-    dropZone.classList.remove('on');
     glowTop.classList.remove('on');
     glowBot.classList.remove('on');
 
-    /* Wait for the CSS transition to actually finish, not a hardcoded timeout */
-    function onDropDone() {
+    /* Listen for the position transition to finish (not shadow or other props) */
+    let settled = false;
+    function onDropDone(e) {
+        if (e && e.propertyName !== 'top') return;
+        if (settled) return;
+        settled = true;
         clone.removeEventListener('transitionend', onDropDone);
 
         const [moved] = order.splice(dragIdx, 1);
         order.splice(targetIdx, 0, moved);
 
-        cardEls().forEach(c => {
-            c.style.transform = '';
-            c.style.transition = 'none';
-            c.style.visibility = '';
-        });
-
         render();
         clone.remove();
 
-        requestAnimationFrame(() => {
-            const cards = cardEls();
-            if (cards[targetIdx]) {
-                cards[targetIdx].classList.add('settled');
-                cards[targetIdx].addEventListener('animationend', function h() {
-                    this.classList.remove('settled');
-                    this.removeEventListener('animationend', h);
-                }, { once: true });
-            }
+        if (didMove) {
+            requestAnimationFrame(() => {
+                const cards = cardEls();
 
-            /* Gentle neighbor nudge */
-            [targetIdx - 1, targetIdx + 1].forEach(ni => {
-                if (ni >= 0 && ni < cards.length && ni !== targetIdx) {
-                    const nb = cards[ni];
-                    nb.style.transition = 'transform 0.35s cubic-bezier(0.25,1.0,0.36,1.0)';
-                    nb.style.transform = 'scale(0.99)';
-                    setTimeout(() => {
-                        nb.style.transform = '';
-                        setTimeout(() => { nb.style.transition = ''; }, 380);
-                    }, 160);
+                if (cards[targetIdx]) {
+                    cards[targetIdx].classList.add('settled');
+                    cards[targetIdx].addEventListener('animationend', function h() {
+                        this.classList.remove('settled');
+                    }, { once: true });
                 }
-            });
 
-            cards.forEach(c => {
-                requestAnimationFrame(() => { c.style.transition = ''; });
+                [targetIdx - 1, targetIdx + 1].forEach(ni => {
+                    if (ni >= 0 && ni < cards.length && ni !== targetIdx) {
+                        const nb = cards[ni];
+                        nb.style.transition = 'transform 0.35s cubic-bezier(0.25,1.0,0.36,1.0)';
+                        nb.style.transform = 'scale(0.99)';
+                        setTimeout(() => {
+                            nb.style.transform = '';
+                            setTimeout(() => { nb.style.transition = ''; }, 380);
+                        }, 160);
+                    }
+                });
             });
-        });
+        }
 
         drag = null;
     }
 
-    clone.addEventListener('transitionend', onDropDone, { once: true });
-
-    /* Safety fallback in case transitionend doesn't fire */
-    setTimeout(() => {
-        if (drag) onDropDone();
-    }, 620);
+    clone.addEventListener('transitionend', onDropDone);
+    setTimeout(() => { if (!settled) onDropDone(null); }, 620);
 }
 
 /* ─── Touch events ─── */
@@ -767,14 +708,14 @@ window.addEventListener('mouseup', () => {
 
 /* ─── Dismiss hint on first drag ─── */
 let hintShown = true;
-const origActivate = activateDrag;
+const _activate = activateDrag;
 activateDrag = function() {
     if (hintShown) {
         const h = document.querySelector('.hint');
         if (h) { h.style.transition = 'opacity 0.4s ease'; h.style.opacity = '0'; }
         hintShown = false;
     }
-    origActivate.apply(this, arguments);
+    _activate.apply(this, arguments);
 };
 </script>
 </body>
